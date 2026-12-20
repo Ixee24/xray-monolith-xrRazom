@@ -2,8 +2,10 @@
 #include "xrr_link.h"
 #include "xrr_net_handshake.h"
 #include "xrr_transport.h"
+#ifndef XRR_NO_STEAM
 #include <steam/isteamuser.h>
 #include <steam/isteamfriends.h>
+#endif
 #include <steam/isteamnetworkingutils.h>
 #include <chrono>
 
@@ -56,6 +58,7 @@ void XrrLink::init_gns()
 
 // Steam overlay "Join Game"
 
+#ifndef XRR_NO_STEAM
 // Fires on the Steam callback thread. A free listener so xrr_link.h need not
 // include <steam/isteamfriends.h>.
 struct XrrOverlayJoinListener
@@ -102,6 +105,14 @@ void XrrOverlayJoinListener::on_join_requested(GameRichPresenceJoinRequested_t* 
     if (s_overlay_join.m_link)
         s_overlay_join.m_link->set_pending_join_steam64(id);
 }
+#else
+struct XrrOverlayJoinListener
+{
+    void arm(XrrLink*) {}
+    void disarm() {}
+};
+static XrrOverlayJoinListener s_overlay_join;
+#endif
 
 // Lifetime
 
@@ -167,6 +178,7 @@ void XrrLink::poll_loop()
 
 u64 XrrLink::self_id() const
 {
+#ifndef XRR_NO_STEAM
     if (!m_is_lan)
     {
         auto* user = SteamUser();
@@ -176,6 +188,7 @@ u64 XrrLink::self_id() const
             if (id != 0) return id;
         }
     }
+#endif
     return m_lan_id;
 }
 
@@ -277,6 +290,11 @@ static void drain_and_close(HSteamNetConnection conn, xr_vector<xr_vector<u8>>& 
 
 bool XrrLink::start_trial_steam(u64 host_steam64, u16 virtual_port)
 {
+#ifdef XRR_NO_STEAM
+    (void)host_steam64;
+    (void)virtual_port;
+    return false;
+#else
     close_trial(nullptr);
     const u64 steam_id = SteamUser() ? SteamUser()->GetSteamID().ConvertToUint64() : 0;
     m_trial_self_id = steam_id ? steam_id : m_lan_id;
@@ -288,6 +306,7 @@ bool XrrLink::start_trial_steam(u64 host_steam64, u16 virtual_port)
     Msg("[xrRazom] join trial: connecting to host steam64=%llu port=%u: %s (handle=%u)",
         host_steam64, virtual_port, ok ? "OK" : "FAILED", m_trial.connection());
     return ok;
+#endif
 }
 
 bool XrrLink::start_trial_lan(pcstr addr_port)

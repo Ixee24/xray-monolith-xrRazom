@@ -1,6 +1,8 @@
 name: Build G.A.Y.S. + xrRazom
 
 on:
+  push:
+    branches: [ "feat/gays-gamepad-winlator" ]
   workflow_dispatch:
     inputs:
       configs:
@@ -36,10 +38,10 @@ jobs:
           submodules: true
           persist-credentials: false
 
-      - name: Install SDL3 ${{ inputs.sdl_version }} (x64 VC)
+      - name: Install SDL3 (x64 VC)
         shell: powershell
         env:
-          SDL_VER: ${{ inputs.sdl_version }}
+          SDL_VER: ${{ inputs.sdl_version || '3.4.18' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
@@ -58,36 +60,51 @@ jobs:
           Copy-Item -Force "$($root.FullName)\lib\x64\SDL3.dll" "$dst\lib\x64\"
           Write-Host "Installed SDL3 $env:SDL_VER into $dst"
 
-      - name: Install Steamworks SDK
+      - name: Install networking headers (Steamworks SDK or open-source GNS v1.5.1)
         shell: powershell
         env:
           SDK_URL: ${{ secrets.STEAMWORKS_SDK_URL }}
         run: |
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
+          New-Item -ItemType Directory -Force _build | Out-Null
           if ($env:SDK_URL) {
-            New-Item -ItemType Directory -Force _build | Out-Null
             $zip = "_build\steamworks_sdk.zip"
             Write-Host "Downloading Steamworks SDK from secret STEAMWORKS_SDK_URL"
             Invoke-WebRequest -UseBasicParsing -Uri $env:SDK_URL -OutFile $zip
             .\tools\setup_steamworks.ps1 -Sdk $zip
-          } elseif (Test-Path "3rd party\steamworks\lib\x64\steam_api64.lib") {
-            Write-Host "Steamworks SDK already present in workspace."
+            "NO_STEAM=0" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           } else {
-            throw @"
-          Missing Steamworks SDK (Valve distributes it behind a free partner login at https://partner.steamgames.com/downloads/list).
-          To build on GitHub Actions in this fork:
-            1. Download steamworks_sdk_*.zip from partner.steamgames.com.
-            2. Upload it somewhere private (e.g. a private release or signed URL).
-            3. Add repository secret STEAMWORKS_SDK_URL pointing to that zip.
-            4. Re-run this workflow.
-          "@
+            Write-Host "No STEAMWORKS_SDK_URL set — configuring standalone direct-IP/LAN build (XRR_NO_STEAM) using ValveSoftware/GameNetworkingSockets v1.5.1 headers"
+            $gnsUrl = "https://github.com/ValveSoftware/GameNetworkingSockets/archive/refs/tags/v1.5.1.zip"
+            $gnsZip = "_build\gns_v151.zip"
+            $gnsExt = "_build\gns_ext"
+            Invoke-WebRequest -UseBasicParsing -Uri $gnsUrl -OutFile $gnsZip
+            Expand-Archive -LiteralPath $gnsZip -DestinationPath $gnsExt -Force
+            $gnsRoot = Get-ChildItem -LiteralPath $gnsExt -Directory | Select-Object -First 1
+            $incDst = "3rd party\gns\include\steam"
+            New-Item -ItemType Directory -Force $incDst | Out-Null
+            Copy-Item -Force "$($gnsRoot.FullName)\include\steam\*.h" $incDst
+            "// XRR_NO_STEAM placeholder for xrr-compile.ps1 check" | Set-Content -Path "$incDst\steam_api.h" -Encoding ascii
+            # Strip steam_api64.lib from project files for this no-Steam build only
+            foreach ($vcx in @("src\xrEngine\xrEngine.vcxproj", "src\xrGame\xrGame.vcxproj", "src\xrGame\xrRazom\xrRazom.vcxproj")) {
+              if (Test-Path $vcx) {
+                $content = Get-Content -LiteralPath $vcx -Raw
+                $updated = $content.Replace("steam_api64.lib;", "")
+                if ($updated -ne $content) {
+                  Set-Content -LiteralPath $vcx -Value $updated -NoNewline
+                  Write-Host "Removed steam_api64.lib from $vcx"
+                }
+              }
+            }
+            "NO_STEAM=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "CL=/DXRR_NO_STEAM" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           }
 
-      - name: Compile ${{ inputs.configs }}
+      - name: Compile ${{ inputs.configs || 'DX11-AVX' }}
         shell: powershell
         env:
-          CONFIGS: ${{ inputs.configs }}
+          CONFIGS: ${{ inputs.configs || 'DX11-AVX' }}
           SHA: ${{ github.sha }}
         run: |
           $ErrorActionPreference = 'Stop'
