@@ -664,12 +664,14 @@ void CRenderDevice::message_loop()
         return;
     }
 #endif
-	MSG msg;
+	MSG msg{};
 	PeekMessage(&msg, NULL, 0U, 0U, PM_NOREMOVE);
-	while (msg.message != WM_QUIT)
+	while (!m_bQuitRequested && msg.message != WM_QUIT)
 	{
 		if (PeekMessage(&msg, NULL, 0U, 0U, PM_REMOVE))
 		{
+			if (msg.message == WM_QUIT)
+				break;
 			TranslateMessage(&msg);
 
 #if defined(STATIC_RENDERER_R4)

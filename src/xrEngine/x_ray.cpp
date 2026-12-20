@@ -1435,6 +1435,7 @@ void CApplication::OnEvent(EVENT E, u64 P1, u64 P2)
 	{
 		g_SASH.EndBenchmark();
 
+		Device.RequestQuit();
 		PostQuitMessage(0);
 
 		for (u32 i = 0; i < Levels.size(); i++)

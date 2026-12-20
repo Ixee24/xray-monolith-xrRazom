@@ -275,6 +275,8 @@ public:
 	xr_delegate<void()> ModelDefferClear;
 
 	bool isRendering;
+	volatile bool m_bQuitRequested = false;
+	void RequestQuit() { m_bQuitRequested = true; }
 
 	// CPU stamps of one frame for the perf hub, written only while frame_record_on
 	// Each field has one writer, and the hub reads them after the join
