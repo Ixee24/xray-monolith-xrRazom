@@ -618,9 +618,8 @@ void CHudItem::UpdateGamepadMoveTempo()
 	if (hi && hi->m_model)
 		if (IKinematicsAnimated* ka = hi->m_model->dcast_PKinematicsAnimated())
 			ka->LL_IterateBlends(scaleOwn);
-	const u32 now = Device.dwTimeGlobal;
-	if (m_bStopAtEndAnimIsRunning && m_dwMotionEndTm > now)
-		m_dwMotionEndTm = now + iFloor(float(m_dwMotionEndTm - now) / ratio + 0.5f);
+	if (m_fCurrentMotionSpeed > 0.f)
+		m_fCurrentMotionSpeed *= ratio;
 	m_gp_move_k = k_new;
 }
 
