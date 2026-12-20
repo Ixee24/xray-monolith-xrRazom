@@ -75,7 +75,7 @@ jobs:
             .\tools\setup_steamworks.ps1 -Sdk $zip
             "NO_STEAM=0" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           } else {
-            Write-Host "No STEAMWORKS_SDK_URL set — configuring standalone direct-IP/LAN build (XRR_NO_STEAM) using ValveSoftware/GameNetworkingSockets v1.5.1 headers"
+            Write-Host "No STEAMWORKS_SDK_URL set - configuring standalone direct-IP/LAN build (XRR_NO_STEAM) using ValveSoftware/GameNetworkingSockets v1.5.1 headers"
             $gnsUrl = "https://github.com/ValveSoftware/GameNetworkingSockets/archive/refs/tags/v1.5.1.zip"
             $gnsZip = "_build\gns_v151.zip"
             $gnsExt = "_build\gns_ext"
