@@ -19,6 +19,7 @@ docs/moddb/out/
 
 # exclude binaries and temporary files
 _build/
+tools/tests/*/bin/
 /src/*.tss
 /src/build_log.txt
 /**/x64/
@@ -113,3 +114,13 @@ xrRazom/tools/_*.png
 !3rd party mods/DevTools/README.md
 
 __pycache__/
+
+__pycache__/
+
+# SDL3 x64 import lib and runtime DLL
+!/src/3rd party/SDL3/lib/x64/
+/src/3rd party/SDL3/lib/x64/*
+!/src/3rd party/SDL3/lib/x64/SDL3.lib
+!/src/3rd party/SDL3/lib/x64/SDL3.dll
+/src/3rd party/SDL3/lib/arm64/
+/src/3rd party/SDL3/lib/x86/

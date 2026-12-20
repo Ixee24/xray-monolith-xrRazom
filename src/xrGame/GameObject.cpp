@@ -37,6 +37,7 @@
 #include "../xrEngine/GameMtlLib.h"
 #include "script_attachment_manager.h"
 #include "player_hud.h"
+#include "PauseTokenManager.h"
 #include "CharacterPhysicsSupport.h"
 #include "debug_renderer.h"
 #include "../xrPhysics/PHElement.h"
@@ -254,6 +255,7 @@ void CGameObject::net_Destroy()
 	else
 	{
 		g_pGameLevel->Objects.net_Unregister(this);
+		CPauseTokenManager::Instance().OnObjectNetDestroy(ID());
 	}
 
 	if (this == Level().CurrentEntity())
@@ -480,7 +482,10 @@ BOOL CGameObject::net_Spawn(CSE_Abstract* DC)
 
 	setReady(TRUE);
 	if (!demo_spectator)
+	{
 		g_pGameLevel->Objects.net_Register(this);
+		CPauseTokenManager::Instance().OnObjectNetSpawn(ID());
+	}
 
 	m_server_flags.one();
 	if (O)

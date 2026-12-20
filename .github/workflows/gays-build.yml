@@ -1,0 +1,123 @@
+name: Build G.A.Y.S. + xrRazom
+
+on:
+  workflow_dispatch:
+    inputs:
+      configs:
+        description: Engine configurations (comma-separated, e.g. DX11-AVX or DX11-AVX,DX11)
+        required: false
+        default: DX11-AVX
+        type: string
+      sdl_version:
+        description: Official SDL3 VC dev release version
+        required: false
+        default: 3.4.18
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gays-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    steps:
+      - uses: al-cheb/configure-pagefile-action@v1.3
+        with:
+          minimum-size: 8GB
+          maximum-size: 8GB
+          disk-root: "C:"
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Install SDL3 ${{ inputs.sdl_version }} (x64 VC)
+        shell: powershell
+        env:
+          SDL_VER: ${{ inputs.sdl_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $url = "https://github.com/libsdl-org/SDL/releases/download/release-$env:SDL_VER/SDL3-devel-$env:SDL_VER-VC.zip"
+          $zip = "_build\sdl3.zip"
+          $ext = "_build\sdl3_ext"
+          New-Item -ItemType Directory -Force _build | Out-Null
+          Write-Host "Downloading $url"
+          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $ext -Force
+          $root = Get-ChildItem -LiteralPath $ext -Directory | Select-Object -First 1
+          $dst = "src\3rd party\SDL3"
+          New-Item -ItemType Directory -Force "$dst\include", "$dst\lib\x64" | Out-Null
+          Copy-Item -Recurse -Force "$($root.FullName)\include\*" "$dst\include\"
+          Copy-Item -Force "$($root.FullName)\lib\x64\SDL3.lib" "$dst\lib\x64\"
+          Copy-Item -Force "$($root.FullName)\lib\x64\SDL3.dll" "$dst\lib\x64\"
+          Write-Host "Installed SDL3 $env:SDL_VER into $dst"
+
+      - name: Install Steamworks SDK
+        shell: powershell
+        env:
+          SDK_URL: ${{ secrets.STEAMWORKS_SDK_URL }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          if ($env:SDK_URL) {
+            New-Item -ItemType Directory -Force _build | Out-Null
+            $zip = "_build\steamworks_sdk.zip"
+            Write-Host "Downloading Steamworks SDK from secret STEAMWORKS_SDK_URL"
+            Invoke-WebRequest -UseBasicParsing -Uri $env:SDK_URL -OutFile $zip
+            .\tools\setup_steamworks.ps1 -Sdk $zip
+          } elseif (Test-Path "3rd party\steamworks\lib\x64\steam_api64.lib") {
+            Write-Host "Steamworks SDK already present in workspace."
+          } else {
+            throw @"
+          Missing Steamworks SDK (Valve distributes it behind a free partner login at https://partner.steamgames.com/downloads/list).
+          To build on GitHub Actions in this fork:
+            1. Download steamworks_sdk_*.zip from partner.steamgames.com.
+            2. Upload it somewhere private (e.g. a private release or signed URL).
+            3. Add repository secret STEAMWORKS_SDK_URL pointing to that zip.
+            4. Re-run this workflow.
+          "@
+          }
+
+      - name: Compile ${{ inputs.configs }}
+        shell: powershell
+        env:
+          CONFIGS: ${{ inputs.configs }}
+          SHA: ${{ github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . .\lib\xrr-common.ps1
+          . .\lib\xrr-compile.ps1
+          $xrr = Initialize-XrrBuild -Root $PWD.Path
+          $tag = "-gays.$($env:SHA.Substring(0, 7))"
+          $null = Invoke-XrrCompile -Xrr $xrr -Configs ($env:CONFIGS -split ',') -BuildTag $tag
+
+      - name: Stage bin output with SDL3.dll
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force _build\out\bin, _build\pdb | Out-Null
+          Copy-Item _build\_game\bin_dbg\Anomaly*.exe _build\out\bin\ -Force
+          Copy-Item "src\3rd party\SDL3\lib\x64\SDL3.dll" _build\out\bin\ -Force
+          foreach ($pdb in Get-ChildItem _build\_game\bin_dbg\Anomaly*.pdb) {
+            Compress-Archive -LiteralPath $pdb.FullName -DestinationPath "_build\pdb\$($pdb.BaseName)-pdb.zip" -Force
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gays-xrrazom-bin
+          path: _build/out/bin/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gays-xrrazom-pdb
+          path: _build/pdb/*.zip
+          if-no-files-found: error
+          retention-days: 7

@@ -131,6 +131,7 @@ public:
 		u32 m_startedMotionState;
 		u8 m_started_rnd_anim_idx;
 		bool m_bStopAtEndAnimIsRunning;
+		float m_gp_move_k; // FIX-LIVE2 p.19: stick tempo applied to the running anm_idle_moving* clip (1 = none)
 		float m_fPreviousMotionTime;
 		float m_fCurrentMotionTime;
 		float m_fCurrentMotionLength;
@@ -204,6 +205,7 @@ public:
 	virtual void PlayAnimIdleSprint();
 
 	virtual void UpdateCL();
+	void UpdateGamepadMoveTempo(); // FIX-LIVE2 p.19
 	virtual void renderable_Render(IDSGraphManager* DM);
 	script_attachment* m_instance_holder_hud;
 

@@ -1986,7 +1986,12 @@ void player_hud::update(const Fmatrix& cam_trans)
 			continue;
 		}
 
-		anm->anm->Update(Device.fTimeDelta);
+		{
+			// FIX-LIVE1 п.1: слои ходьбы/бега/приседа рук идут в темпе отклонения левого стика (покой — как есть)
+			extern float g_gp_move_anim_k;
+			const bool idleLayer = (anm == m_movement_layers[eIdle] || anm == m_movement_layers[eAimIdle]);
+			anm->anm->Update(Device.fTimeDelta * (idleLayer ? 1.f : g_gp_move_anim_k));
+		}
 
 		if (anm->blend_amount[0] == anm->blend_amount[1])
 		{

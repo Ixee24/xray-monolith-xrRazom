@@ -125,6 +125,9 @@ void CMemoryManager::update(float time_delta)
 {
 	PROF_EVENT("CMemoryManager::update", PROF_CAT(AI));
 	START_PROFILE("Memory Manager", PROF_CAT(AI))
+		if (!m_visual || !m_visual->has_objects() || !m_sound || !m_sound->has_objects() || !m_hit || !m_hit->has_objects())
+			return;
+
 		visual().update(time_delta);
 		sound().update();
 		hit().update();

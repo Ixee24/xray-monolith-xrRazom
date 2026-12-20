@@ -96,6 +96,7 @@ public:
 	void enable(const CObject* object, bool enable);
 
 public:
+	IC bool has_objects() const;
 	IC const SOUNDS& objects() const;
 #ifdef USE_SELECTED_SOUND
 	IC		const CSoundObject	*sound					() const;

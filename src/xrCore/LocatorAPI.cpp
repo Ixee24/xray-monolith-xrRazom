@@ -750,8 +750,9 @@ static void searchForFsltx(const char* fs_name, string_path& fsltxPath)
 		realFsltxName = FSLTX;
 	}
 
-	//try in working dir
-	if (std::filesystem::exists(realFsltxName))
+	// CR1-01: Release builds disable _CPPUNWIND; pass error_code so restricted parent dirs do not throw.
+	std::error_code fsEc;
+	if (std::filesystem::exists(realFsltxName, fsEc) && !fsEc)
 	{
 		xr_strcpy(fsltxPath, realFsltxName);
 		return;
@@ -762,7 +763,8 @@ static void searchForFsltx(const char* fs_name, string_path& fsltxPath)
 	{
 		possibleLocationFsltx.append(realFsltxName);
 
-		if (std::filesystem::exists(possibleLocationFsltx))
+		std::error_code ec;
+		if (std::filesystem::exists(possibleLocationFsltx, ec) && !ec)
 		{
 			xr_strcpy(fsltxPath, possibleLocationFsltx.generic_string().c_str());
 			return true;
@@ -793,7 +795,10 @@ IReader* CLocatorAPI::setup_fs_ltx(LPCSTR fs_name)
 	              make_string("Cannot find fsltx file: \"%s\"\nCheck your working directory", fs_name));
 	xr_strlwr(fs_path);
 	fsRoot = fs_path;
-	fsRoot = std::filesystem::absolute(fsRoot);
+	std::error_code absEc;
+	const std::filesystem::path absRoot = std::filesystem::absolute(fsRoot, absEc);
+	if (!absEc && !absRoot.empty())
+		fsRoot = absRoot;
 	fsRoot = fsRoot.parent_path();
 
 	Msg("using fs-ltx %s", fs_path);

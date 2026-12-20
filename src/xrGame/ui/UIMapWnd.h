@@ -104,6 +104,17 @@ public:
 	void MoveScrollV(float dy);
 	void MoveScrollH(float dx);
 	void ActivatePropertiesBox(CUIWindow* w);
+	CUIPropertiesBox* GetPropertiesBox() const { return m_UIPropertiesBox; }
+	bool CloseGamepadPropertiesBox();
+	void GatherGamepadMapSpotTargets(xr_vector<Frect>& outRects) const;
+	CMapSpot* FindGamepadSpotUnderCursor(float radius = -1.0f) const; // <=0: reticle half-size + 2 px (FIX-LIVE3 p.13)
+	// FIX-LIVE3 p.14/17: nearest map spot to a screen point within radius (reticle magnet) and
+	// smooth gamepad zoom around the centre of the visible map (factor per frame, no easing).
+	CMapSpot* FindGamepadSpotNear(const Fvector2& p, float radius, Fvector2* outCenter) const;
+	void GamepadZoomSmooth(float factor);
+	bool HandleGamepadContextMenuOrCenter(bool bForceContextMenu, Fvector2* outSnapPos);
+	bool GetGamepadQuickPawTarget(u16& outObjId, Fvector& outWorldPos, u32& outLvid, u32& outGvid, shared_str& outLevelName);
+
 	void ActivatePropertiesBox(const xr_vector<CMapSpot*>& spots);
 
 private:
@@ -147,7 +158,7 @@ public:
 	void DrawHint();
 
 
-	void MoveMap(Fvector2 const& pos_delta);
+	void MoveMap(Fvector2 const& pos_delta, bool keepHint = false);
 	float GetZoom() { return m_currentZoom; }
 	void SetZoom(float value);
 

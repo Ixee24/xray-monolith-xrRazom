@@ -47,11 +47,15 @@ public:
 		return S_Enabled;
 	}
 
+	// INV-REWORK-21: плавный переход цвета текста обычный -> подсвеченный (t 0..1); t < 0 — обычное поведение по состоянию
+	void SetTextBlend(float t) { m_fTextBlend = t; }
+	float m_fTextBlend = -1.0f;
 	u32 StateTextColor(IBState state) const
 	{
 		return (state != S_Enabled && m_bUseTextColor[state]) ? m_dwTextColor[state] : m_dwTextColor[S_Enabled];
 	}
-
+	// MT-MAY: подсветка фокуса геймпада для флажка/ползунка/радио (имя текстуры или nullptr)
+	LPCSTR GamepadFocusArt();
 	u32 m_dwTextColor[4];
 	bool m_bUseTextColor[4]; // note: 0 index will be ignored
 

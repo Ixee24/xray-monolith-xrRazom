@@ -49,6 +49,7 @@ public:
 	//dialogs
 	void OnExternalHideIndicators();
 	CUIDialogWnd* TopInputReceiver();
+	CUIDialogWnd* PreviousInputReceiver(const CUIDialogWnd* ir) const;
 	bool IsTextInputFocused();
 	void AddDialogToRender(CUIWindow* pDialog);
 	void RemoveDialogToRender(CUIWindow* pDialog);
