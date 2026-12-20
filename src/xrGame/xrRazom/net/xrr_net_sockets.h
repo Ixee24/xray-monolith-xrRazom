@@ -2,6 +2,10 @@
 #include <atomic>
 #include "xrr_transport.h"
 
+#ifdef XRR_NO_STEAM
+using PFN_SteamNetConnectionStatusChanged = FnSteamNetConnectionStatusChanged;
+#endif
+
 // A reliable send that does not fit the GNS send buffer (512 KB default) is
 // dropped, not queued. A cap, not an allocation: it must hold a whole world cut.
 static constexpr int32 XRR_NET_SEND_BUFFER_BYTES = 16 * 1024 * 1024;

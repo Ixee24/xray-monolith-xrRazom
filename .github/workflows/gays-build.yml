@@ -85,15 +85,18 @@ jobs:
             $incDst = "3rd party\gns\include\steam"
             New-Item -ItemType Directory -Force $incDst | Out-Null
             Copy-Item -Force "$($gnsRoot.FullName)\include\steam\*.h" $incDst
+            # Match ODE config.h (typedef char int8) so X-Ray TUs including both compile cleanly.
+            $stPath = "$incDst\steamtypes.h"
+            (Get-Content -LiteralPath $stPath -Raw).Replace("typedef signed char int8;", "typedef char int8;") | Set-Content -LiteralPath $stPath -NoNewline
             "// XRR_NO_STEAM placeholder for xrr-compile.ps1 check" | Set-Content -Path "$incDst\steam_api.h" -Encoding ascii
-            # Strip steam_api64.lib from project files for this no-Steam build only
+            # Strip steam_api64.lib and STEAMNETWORKINGSOCKETS_STEAMAPI for this no-Steam build only
             foreach ($vcx in @("src\xrEngine\xrEngine.vcxproj", "src\xrGame\xrGame.vcxproj", "src\xrGame\xrRazom\xrRazom.vcxproj")) {
               if (Test-Path $vcx) {
                 $content = Get-Content -LiteralPath $vcx -Raw
-                $updated = $content.Replace("steam_api64.lib;", "")
+                $updated = $content.Replace("steam_api64.lib;", "").Replace("STEAMNETWORKINGSOCKETS_STEAMAPI;", "")
                 if ($updated -ne $content) {
                   Set-Content -LiteralPath $vcx -Value $updated -NoNewline
-                  Write-Host "Removed steam_api64.lib from $vcx"
+                  Write-Host "Patched no-Steam settings in $vcx"
                 }
               }
             }

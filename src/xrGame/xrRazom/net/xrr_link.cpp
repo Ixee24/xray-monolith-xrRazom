@@ -35,6 +35,7 @@ void XrrLink::init_gns()
         k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged,
         reinterpret_cast<void*>(&XrrLink::s_on_connection_changed));
 
+#ifndef XRR_NO_STEAM
     if (xrr::transport::has_relay())
     {
         SteamNetworkingUtils()->SetGlobalCallback_SteamRelayNetworkStatusChanged(&s_on_sdr_status_changed);
@@ -42,6 +43,7 @@ void XrrLink::init_gns()
         // Async; ConnectP2P returns an invalid handle until it completes.
         SteamNetworkingUtils()->InitRelayNetworkAccess();
     }
+#endif
 
     if (xrr::transport::has_p2p())
     {

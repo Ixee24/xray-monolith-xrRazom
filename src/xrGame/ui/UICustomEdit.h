@@ -49,7 +49,6 @@ public:
 	bool IsReadOnly() const { return m_read_mode; }
 	bool IsNumbersOnly() const { return m_numbers_only; }
 	bool IsFileNameMode() const { return m_fn_mode; }
-	bool HasInputFocus() const { return m_bInputFocus; }
 
 protected:
 	void Register_callbacks();
