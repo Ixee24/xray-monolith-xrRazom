@@ -15,6 +15,11 @@ on:
         required: false
         default: 3.4.18
         type: string
+      gays_release_tag:
+        description: G.A.Y.S. release tag to bundle gamedata from
+        required: false
+        default: v0.3.2
+        type: string
 
 permissions:
   contents: read
@@ -117,21 +122,74 @@ jobs:
           $tag = "-gays.$($env:SHA.Substring(0, 7))"
           $null = Invoke-XrrCompile -Xrr $xrr -Configs ($env:CONFIGS -split ',') -BuildTag $tag
 
-      - name: Stage bin output with SDL3.dll
+      - name: Stage all-in-one bundle (exes, DLLs, xrRazom + G.A.Y.S. gamedata)
         shell: powershell
+        env:
+          GAYS_TAG: ${{ inputs.gays_release_tag || 'v0.3.2' }}
+          SHA: ${{ github.sha }}
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force _build\out\bin, _build\pdb | Out-Null
-          Copy-Item _build\_game\bin_dbg\Anomaly*.exe _build\out\bin\ -Force
-          Copy-Item "src\3rd party\SDL3\lib\x64\SDL3.dll" _build\out\bin\ -Force
+          $ProgressPreference = 'SilentlyContinue'
+          $outRoot = "_build\out"
+          $outBin = "$outRoot\bin"
+          $outGd = "$outRoot\gamedata"
+          New-Item -ItemType Directory -Force $outBin, $outGd, "_build\pdb" | Out-Null
+
+          # Exes + SDL3.dll + Streamline/DLSS runtime DLLs
+          Copy-Item _build\_game\bin_dbg\Anomaly*.exe $outBin\ -Force
+          Copy-Item "src\3rd party\SDL3\lib\x64\SDL3.dll" $outBin\ -Force
+          Copy-Item "src\lib\*.dll" $outBin\ -Force
+
+          # GameNetworkingSockets.dll from upstream xrRazom v1.5 Slim
+          $slimZip = "_build\xrr_slim.zip"
+          $slimExt = "_build\xrr_slim"
+          Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/Riabkov/xray-monolith-xrRazom/releases/download/v1.5/xrRazom-1.5-Slim.zip" -OutFile $slimZip
+          Expand-Archive -LiteralPath $slimZip -DestinationPath $slimExt -Force
+          $gnsDll = Get-ChildItem -LiteralPath $slimExt -Recurse -Filter "GameNetworkingSockets.dll" | Select-Object -First 1
+          if (-not $gnsDll) { throw "GameNetworkingSockets.dll not found in xrRazom-1.5-Slim.zip" }
+          Copy-Item $gnsDll.FullName "$outBin\GameNetworkingSockets.dll" -Force
+
+          # Flattened xrRazom/gamedata
+          $xrrGd = "xrRazom\gamedata"
+          Get-ChildItem -LiteralPath $xrrGd -Recurse -File | ForEach-Object {
+            $rel = $_.FullName.Substring((Resolve-Path $xrrGd).Path.Length + 1).Replace('\', '/')
+            if ($rel.StartsWith("scripts/") -and $_.Extension -eq ".script") {
+              $dst = Join-Path "$outGd\scripts" $_.Name
+            } else {
+              $dst = Join-Path $outGd $rel
+            }
+            New-Item -ItemType Directory -Force (Split-Path $dst -Parent) | Out-Null
+            Copy-Item $_.FullName $dst -Force
+          }
+
+          # G.A.Y.S. release gamedata (excluding plugins/win64 Universal hook DLLs)
+          $gaysZip = "_build\gays_release.zip"
+          $gaysExt = "_build\gays_release"
+          Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/oesoy1/G.A.Y.S.-Supports-All-Exes/releases/download/$env:GAYS_TAG/Gamepad-At-Your-Service-Universal-$env:GAYS_TAG.zip" -OutFile $gaysZip
+          Expand-Archive -LiteralPath $gaysZip -DestinationPath $gaysExt -Force
+          $gaysGd = Get-ChildItem -LiteralPath $gaysExt -Recurse -Directory -Filter "gamedata" | Select-Object -First 1
+          if (-not $gaysGd) { throw "gamedata folder not found in G.A.Y.S. release zip" }
+          Get-ChildItem -LiteralPath $gaysGd.FullName -Recurse -File | ForEach-Object {
+            $rel = $_.FullName.Substring($gaysGd.FullName.Length + 1).Replace('\', '/')
+            if ($rel.ToLower().StartsWith("plugins/win64/")) { return }
+            $dst = Join-Path $outGd $rel
+            New-Item -ItemType Directory -Force (Split-Path $dst -Parent) | Out-Null
+            Copy-Item $_.FullName $dst -Force
+          }
+
+          # Zip PDBs
           foreach ($pdb in Get-ChildItem _build\_game\bin_dbg\Anomaly*.pdb) {
             Compress-Archive -LiteralPath $pdb.FullName -DestinationPath "_build\pdb\$($pdb.BaseName)-pdb.zip" -Force
           }
 
+          # Zip all-in-one bundle
+          $shortSha = $env:SHA.Substring(0, 7)
+          Compress-Archive -Path "$outRoot\bin", "$outRoot\gamedata" -DestinationPath "_build\GAYS-xrRazom-AllInOne-$shortSha.zip" -Force
+
       - uses: actions/upload-artifact@v4
         with:
-          name: gays-xrrazom-bin
-          path: _build/out/bin/*
+          name: gays-xrrazom-allinone
+          path: _build/GAYS-xrRazom-AllInOne-*.zip
           if-no-files-found: error
           retention-days: 14
 
