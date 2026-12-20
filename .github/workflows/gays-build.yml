@@ -177,14 +177,24 @@ jobs:
             Copy-Item $_.FullName $dst -Force
           }
 
+          # FOMOD, README, and license/attribution files
+          Copy-Item -Recurse -Force "xrRazom\gays_dist\fomod" "$outRoot\fomod"
+          Copy-Item -Force "xrRazom\gays_dist\README.txt" "$outRoot\README.txt"
+          Copy-Item -Force "License.txt" "$outRoot\License.txt"
+          Copy-Item -Force "NOTICE.txt" "$outRoot\NOTICE.txt"
+          New-Item -ItemType Directory -Force "$outBin\licenses" | Out-Null
+          Copy-Item -Force "3rd party\licenses\*" "$outBin\licenses\"
+          $gaysLicense = Get-ChildItem -LiteralPath $gaysExt -Recurse -File -Filter "LICENSE*" | Select-Object -First 1
+          if ($gaysLicense) { Copy-Item -Force $gaysLicense.FullName "$outRoot\LICENSE-GAYS.md" }
+
           # Zip PDBs
           foreach ($pdb in Get-ChildItem _build\_game\bin_dbg\Anomaly*.pdb) {
             Compress-Archive -LiteralPath $pdb.FullName -DestinationPath "_build\pdb\$($pdb.BaseName)-pdb.zip" -Force
           }
 
-          # Zip all-in-one bundle
+          # Zip all-in-one bundle (ready for MO2 FOMOD or manual extract)
           $shortSha = $env:SHA.Substring(0, 7)
-          Compress-Archive -Path "$outRoot\bin", "$outRoot\gamedata" -DestinationPath "_build\GAYS-xrRazom-AllInOne-$shortSha.zip" -Force
+          Compress-Archive -Path "$outRoot\*" -DestinationPath "_build\GAYS-xrRazom-AllInOne-$shortSha.zip" -Force
 
       - uses: actions/upload-artifact@v4
         with:

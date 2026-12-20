@@ -2409,7 +2409,12 @@ bool CGamepadOnScreenKeyboardUI::OpenForEditBox(CUICustomEdit* pEdit, const char
     if (!pEdit || pEdit->IsReadOnly())
         return false;
 
-    if (!ps_gp_osk_enabled)
+    const bool kbmTriggered =
+        (sourceTag && 0 == strcmp(sourceTag, "editbox_mouse_click")) ||
+        (sourceTag && 0 == strcmp(sourceTag, "editbox_capture_focus") &&
+         (!pInput || !pInput->IsGamepadActiveSource() || pInput->WasFrameKbmInput()));
+
+    if (!ps_gp_osk_enabled || kbmTriggered)
     {
         static thread_local bool s_focusing = false;
         if (!s_focusing && !pEdit->HasInputFocus())
@@ -2418,7 +2423,9 @@ bool CGamepadOnScreenKeyboardUI::OpenForEditBox(CUICustomEdit* pEdit, const char
             pEdit->CaptureFocus(true);
             s_focusing = false;
         }
-        Msg("* [Gamepad] gp_osk disabled: focus edit (%s)", sourceTag ? sourceTag : "?");
+        Msg("* [Gamepad] gp_osk %s: focus edit (%s)",
+            kbmTriggered ? "skipped (kbm)" : "disabled",
+            sourceTag ? sourceTag : "?");
         return false;
     }
 

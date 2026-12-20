@@ -1,0 +1,6 @@
+<fomod>
+  <Name>xrRazom Co-op + G.A.Y.S. Gamepad (Winlator / Direct-IP)</Name>
+  <Author>xrRazom &amp; G.A.Y.S. Contributors</Author>
+  <Version>1.5-gays</Version>
+  <Description>Native G.A.Y.S. gamepad support built into xray-monolith-xrRazom (Direct-IP/LAN, Winlator cursor/keyboard fixes). Install gamedata via MO2 and copy bin\ into your Anomaly\bin\ folder.</Description>
+</fomod>

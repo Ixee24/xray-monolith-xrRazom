@@ -131,12 +131,6 @@ bool CUICustomEdit::OnMouseAction(float x, float y, EUIMessages mouse_action)
 		GetParent()->SetKeyboardCapture(this, true);
 		m_bInputFocus = true;
 	}
-
-	if ((mouse_action == WINDOW_LBUTTON_DOWN || mouse_action == WINDOW_LBUTTON_DB_CLICK) &&
-	    !m_read_mode && pInput && pInput->IsGamepadActiveSource())
-	{
-		CGamepadOnScreenKeyboardUI::Instance().OpenForEditBox(this, "editbox_mouse_click");
-	}
 	return false;
 }
 
@@ -346,7 +340,7 @@ void CUICustomEdit::CaptureFocus(bool bCapture)
 		GetParent()->SetKeyboardCapture(this, bCapture);
 
 	m_bInputFocus = bCapture;
-	if (bCapture && !m_read_mode && pInput && pInput->IsGamepadActiveSource())
+	if (bCapture && !m_read_mode && pInput && pInput->IsGamepadActiveSource() && !pInput->WasFrameKbmInput())
 	{
 		CGamepadOnScreenKeyboardUI::Instance().OpenForEditBox(this, "editbox_capture_focus");
 	}

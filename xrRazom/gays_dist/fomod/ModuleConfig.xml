@@ -1,0 +1,35 @@
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
+  <moduleName>xrRazom Co-op + G.A.Y.S. Gamepad (Winlator / Direct-IP)</moduleName>
+  <requiredInstallFiles>
+    <folder source="gamedata" destination="gamedata" priority="0"/>
+  </requiredInstallFiles>
+  <installSteps order="Explicit">
+    <installStep name="Important Setup">
+      <optionalFileGroups order="Explicit">
+        <group name="Engine Binaries &amp; Requirements" type="SelectAll">
+          <plugins order="Explicit">
+            <plugin name="Install gamedata (Required)">
+              <description>Installs the merged xrRazom Co-op + G.A.Y.S. gamedata into Mod Organizer 2.
+
+IMPORTANT - MO2 cannot write into Anomaly\bin\:
+1. Open this archive and copy the contents of bin\ into your &lt;Anomaly&gt;\bin\ folder (AnomalyDX11AVX.exe, AnomalyDX11.exe, AnomalyDX9.exe, SDL3.dll, GameNetworkingSockets.dll, and the Streamline DLLs).
+2. Remove any old gamedata\plugins\win64\gp_universal.dll and gamedata\plugins\win64\SDL3.dll if upgrading from G.A.Y.S. Universal.
+3. Delete any stale &lt;Anomaly&gt;\appdata\gamepad\profile.ltx from Universal.
+4. Move this mod to the BOTTOM of your MO2 load order.
+5. Requires Mod Configuration Menu (MCM). For co-op, both host and peer must use the exact same build.
+
+See README.txt inside the archive for full instructions and mod requirements.</description>
+              <files>
+                <folder source="gamedata" destination="gamedata" priority="0"/>
+              </files>
+              <typeDescriptor>
+                <type name="Required"/>
+              </typeDescriptor>
+            </plugin>
+          </plugins>
+        </group>
+      </optionalFileGroups>
+    </installStep>
+  </installSteps>
+</config>

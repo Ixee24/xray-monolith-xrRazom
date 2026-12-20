@@ -211,6 +211,7 @@ public:
 	static LPCSTR GetInputSourceName(EActiveInputSource src) { return (src == EActiveInputSource::Gamepad) ? "gamepad" : "kbm"; }
 	EInputSourceLockMode GetInputSourceLockMode() const { return m_sourceLockMode; }
 	bool IsGamepadOnlyMode() const { return m_sourceLockMode == EInputSourceLockMode::GamepadOnly; }
+	bool WasFrameKbmInput() const { return m_bFrameKbKeyPressed || m_bFrameMouseBtnPressed || (m_frameMouseWheelDelta != 0); }
 	static bool IsRunningUnderWine();
 	static LPCSTR GetSourceLockModeName(EInputSourceLockMode mode);
 	static bool ParseSourceLockMode(LPCSTR str, EInputSourceLockMode& outMode);
