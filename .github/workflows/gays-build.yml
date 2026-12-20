@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       configs:
-        description: Engine configurations (comma-separated, e.g. DX11-AVX or DX11-AVX,DX11)
+        description: Engine configurations (comma-separated, e.g. DX11-AVX,DX11,DX9)
         required: false
-        default: DX11-AVX
+        default: DX11-AVX,DX11,DX9
         type: string
       sdl_version:
         description: Official SDL3 VC dev release version
@@ -104,10 +104,10 @@ jobs:
             "CL=/DXRR_NO_STEAM" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           }
 
-      - name: Compile ${{ inputs.configs || 'DX11-AVX' }}
+      - name: Compile ${{ inputs.configs || 'DX11-AVX,DX11,DX9' }}
         shell: powershell
         env:
-          CONFIGS: ${{ inputs.configs || 'DX11-AVX' }}
+          CONFIGS: ${{ inputs.configs || 'DX11-AVX,DX11,DX9' }}
           SHA: ${{ github.sha }}
         run: |
           $ErrorActionPreference = 'Stop'
