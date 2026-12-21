@@ -161,9 +161,35 @@ function on_game_start()
         end
 
         -- Re-read: the stack can change while the box is open.
+        if self.CC and self.CC.picker and type(self.CC.picker.IsShown) == "function" and self.CC.picker:IsShown() then
+            self.CC.picker:Show(false)
+        end
         local items = cell_items_by_condition(self, target.id, target.bag)
         for k = 1, math.min(amount, #items) do
             XrrPlayers():SendGiveItem(target.slot.netid, items[k]:id())
+        end
+    end
+
+    -- Guard vanilla Picker_Toggle against stale/boolean cell ico after co-op item transfers.
+    if type(UIInv.Picker_Toggle) == "function" then
+        local _orig_Picker_Toggle = UIInv.Picker_Toggle
+        function UIInv:Picker_Toggle(bag, idx, mode, force_hide)
+            if not force_hide and bag and idx then
+                local cc = self.CC and self.CC[bag]
+                local ci = cc and cc.cell and cc.cell[idx]
+                if not ci or (ci.ico ~= nil and type(ci.ico) == "boolean") then
+                    if self.CC and self.CC.picker and type(self.CC.picker.IsShown) == "function" and self.CC.picker:IsShown() then
+                        self.CC.picker:Show(false)
+                    end
+                    return
+                end
+            end
+            local ok, res = pcall(_orig_Picker_Toggle, self, bag, idx, mode, force_hide)
+            if not ok then
+                printf("! [xrr_patch_inventory] Picker_Toggle guarded error: %s", tostring(res))
+                return
+            end
+            return res
         end
     end
 
