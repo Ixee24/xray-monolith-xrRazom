@@ -192,9 +192,10 @@ jobs:
             Compress-Archive -LiteralPath $pdb.FullName -DestinationPath "_build\pdb\$($pdb.BaseName)-pdb.zip" -Force
           }
 
-          # Zip all-in-one bundle (ready for MO2 FOMOD or manual extract)
+          # Zip all-in-one bundle with POSIX '/' separators (Android/ZArchiver rejects '\' in zip entry names)
           $shortSha = $env:SHA.Substring(0, 7)
-          Compress-Archive -Path "$outRoot\*" -DestinationPath "_build\GAYS-xrRazom-AllInOne-$shortSha.zip" -Force
+          $outZip = "_build\GAYS-xrRazom-AllInOne-$shortSha.zip"
+          python -c "import os, zipfile; r=r'$outRoot'; z=zipfile.ZipFile(r'$outZip','w',zipfile.ZIP_DEFLATED,compresslevel=5); [z.write(os.path.join(dp,f), os.path.relpath(os.path.join(dp,f),r).replace('\\\\','/')) for dp,_,fs in os.walk(r) for f in sorted(fs)]; z.close()"
 
       - uses: actions/upload-artifact@v4
         with:
