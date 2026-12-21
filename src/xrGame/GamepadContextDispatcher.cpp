@@ -75,6 +75,7 @@ float ps_gp_x_target_angle = 14.f;
 extern bool g_block_all_except_movement;
 extern ENGINE_API int ps_gp_telemetry;
 extern int ps_gp_inv_focus_frame; // UICursor.cpp (INV-REWORK-1)
+int ps_gp_aim_toggle = 0; // 0 = Hold LT to ADS (default), 1 = Toggle ADS on LT press
 // FIX-LIVE3 п.19/20 (Миша 2026-11-16): удержание View для КПК — 0,4 с (было 0,7). Мировой View открывает рюкзак
 // сразу на нажатии (FDDA backpack_open играет уже при открытом окне), поэтому удержание отслеживается по сырой
 // маске независимо от контекста: если View всё ещё зажат через 0,4 с — рюкзак закрывается и открывается КПК.
@@ -3647,9 +3648,9 @@ u32 CGamepadContextDispatcher::StepWorldWeaponButtons(u32 nowContinual, bool han
 		}
 	};
 
+	const bool bGpAimToggle = (ps_gp_aim_toggle != 0);
 	const bool bLtReleased = (aimBtnBit >= VBTN_TOTAL_COUNT) ||
-	                         IsButtonReleased(aimBtnBit) ||
-	                         WasButtonReleasedOnContextExit(aimBtnBit) ||
+	                         (!bGpAimToggle && (IsButtonReleased(aimBtnBit) || WasButtonReleasedOnContextExit(aimBtnBit))) ||
 	                         !bWorld;
 	if (m_bLtAdsActive && bLtReleased)
 	{
@@ -3740,28 +3741,35 @@ u32 CGamepadContextDispatcher::StepWorldWeaponButtons(u32 nowContinual, bool han
 		if (IsButtonPressed(aimBtnBit))
 		{
 			handled |= ltBit;
-			const bool bToggle = psActorFlags.test(AF_AIM_TOGGLE);
-			const int zoomDik = ResolveActionDik(kWPN_ZOOM);
-			if (!(bToggle && pWpn != nullptr && pWpn->IsZoomed()))
+			if (bGpAimToggle && m_bLtAdsActive)
 			{
-				if (zoomDik > 0 && InjectKeyboardEvent(zoomDik, kWPN_ZOOM, "press", m_currentContext, false))
-					m_bLtAdsActive = true;
+				exitLtAds("ads_exit_gp_toggle");
 			}
 			else
 			{
-				m_bLtAdsActive = true;
-				m_bLtAdsAdopted = true;
-			}
-			m_lastWeaponAction = "ads_enter";
-			m_lastWeaponActionTime = nowContinual;
-			++m_weaponActionCount;
-			if (ps_gp_telemetry && pInput)
-			{
-				string256 line;
-				xr_sprintf(line, sizeof(line), "gp_weapon,%u,action=%s,act=%d,dik=%d,ok=%d,ads=%d,lean=%d,wpn=%s",
-				           nowContinual, m_lastWeaponAction, kWPN_ZOOM, zoomDik, m_bLtAdsActive ? 1 : 0, m_bLtAdsActive ? 1 : 0,
-				           m_adsLeanSide, pWpn ? pWpn->cNameSect().c_str() : "none");
-				pInput->WriteGamepadTelemetryLine(line);
+				const bool bToggle = psActorFlags.test(AF_AIM_TOGGLE);
+				const int zoomDik = ResolveActionDik(kWPN_ZOOM);
+				if (!(bToggle && pWpn != nullptr && pWpn->IsZoomed()))
+				{
+					if (zoomDik > 0 && InjectKeyboardEvent(zoomDik, kWPN_ZOOM, "press", m_currentContext, false))
+						m_bLtAdsActive = true;
+				}
+				else
+				{
+					m_bLtAdsActive = true;
+					m_bLtAdsAdopted = true;
+				}
+				m_lastWeaponAction = "ads_enter";
+				m_lastWeaponActionTime = nowContinual;
+				++m_weaponActionCount;
+				if (ps_gp_telemetry && pInput)
+				{
+					string256 line;
+					xr_sprintf(line, sizeof(line), "gp_weapon,%u,action=%s,act=%d,dik=%d,ok=%d,ads=%d,lean=%d,wpn=%s",
+					           nowContinual, m_lastWeaponAction, kWPN_ZOOM, zoomDik, m_bLtAdsActive ? 1 : 0, m_bLtAdsActive ? 1 : 0,
+					           m_adsLeanSide, pWpn ? pWpn->cNameSect().c_str() : "none");
+					pInput->WriteGamepadTelemetryLine(line);
+				}
 			}
 		}
 		else if (IsButtonHeld(aimBtnBit) || IsButtonReleased(aimBtnBit))

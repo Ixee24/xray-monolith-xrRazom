@@ -82,6 +82,7 @@ extern int ps_gp_pda_eye_mode; // UICursor.cpp (PDA1-E)
 extern int ps_gp_pda_reticle_shape; // UICursor.cpp (FIX-LIVE2 п.8)
 extern int ps_gp_pda_reticle_size;  // UICursor.cpp (FIX-LIVE3 п.13)
 extern int ps_gp_osk_enabled;       // GamepadOnScreenKeyboard.cpp (FIX-LIVE8 I-06)
+extern int ps_gp_aim_toggle;        // GamepadContextDispatcher.cpp (0 = hold LT, 1 = toggle ADS on LT)
 
 extern void show_smart_cast_stats();
 extern void clear_smart_cast_stats();
@@ -5113,6 +5114,7 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "gp_pda_reticle_size", &ps_gp_pda_reticle_size, 20, 64); // FIX-LIVE3 п.13: размер метки карты КПК
     CMD1(CCC_GamepadOsk, "gp_osk"); // F5.1
     CMD4(CCC_Integer, "gp_osk_enabled", &ps_gp_osk_enabled, 0, 1); // FIX-LIVE8 I-06
+    CMD4(CCC_Integer, "gp_aim_toggle", &ps_gp_aim_toggle, 0, 1);
     CMD4(CCC_Float, "gp_x_target_angle", &ps_gp_x_target_angle, 0.f, 30.f); // E2.2d: радиус подсказок для X, градусы
     gpaa::RegisterConsoleCommands(); // E4.1
 }
