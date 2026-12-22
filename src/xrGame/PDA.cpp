@@ -207,13 +207,7 @@ void CPda::OnAnimationEnd(u32 state)
 		}
 		SetPending(FALSE);
 		SwitchState(eIdle);
-		if (pInput && pInput->IsGamepadActiveSource() && CurrentGameUI() && CurrentGameUI()->GetPdaMenu().IsShown())
-		{
-			m_bZoomed = true;
-			CurrentGameUI()->GetPdaMenu().Enable(true);
-			if (Actor())
-				Actor()->StopSprint();
-		}
+		// Start 3D PDA lowered (walk/freelook) on gamepad; player raises it into interactive mode with R3 or A.
 	}
 	break;
 	case eHiding:

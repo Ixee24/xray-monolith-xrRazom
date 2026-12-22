@@ -4479,6 +4479,25 @@ void CGamepadContextDispatcher::DispatchDiscreteActions()
 
 		if (IsButtonPressed(btn))
 		{
+			// Toggle 3D PDA interactive/raised <-> lowered/walk directly without relying on kWPN_FUNC/kWPN_RELOAD keybinds.
+			if (m_currentContext == EGamepadContext::World_3DPDA &&
+			    (btn == CInput::GP_BTN_RIGHT_STICK || (!m_subFlags.b3dPdaInteractive && btn == CInput::GP_BTN_SOUTH)) &&
+			    CurrentGameUI() != nullptr && CurrentGameUI()->GetPdaMenu().IsShown())
+			{
+				CUIPdaWnd& pda = CurrentGameUI()->GetPdaMenu();
+				CPda* pdaItem = (g_actor != nullptr) ? smart_cast<CPda*>(g_actor->inventory().ActiveItem()) : nullptr;
+				if (pdaItem != nullptr && !pdaItem->IsPending())
+				{
+					const bool bLower = m_subFlags.b3dPdaInteractive || pda.IsEnabled();
+					pdaItem->m_bZoomed = !bLower;
+					pda.Enable(!bLower);
+					if (!bLower && g_actor != nullptr)
+						g_actor->StopSprint();
+					ConsumeButtonUntilRelease(btn);
+					continue;
+				}
+			}
+
 			int actionId = kNOTBINDED;
 			int dik = 0;
 			LPCSTR reason = "none";
