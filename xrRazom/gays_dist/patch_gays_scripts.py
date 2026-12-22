@@ -146,6 +146,42 @@ def patch_workshop(gamedata_dir: Path) -> None:
     print(f"Patched {path} OK")
 
 
+def patch_qaw_emotes(gamedata_dir: Path) -> None:
+    path = gamedata_dir / "scripts" / "gp_qaw_patch.script"
+    if not path.is_file():
+        raise SystemExit(f"Missing {path}")
+
+    raw = path.read_bytes()
+    text = raw.decode("cp1251")
+    eol = "\r\n" if "\r\n" in text else "\n"
+
+    # When stepping forward (RT) in the LB radial wheel wraps past the last available tab,
+    # close the wheel and open xrRazom's Emote Wheel (_G.xrr_open_emote_wheel).
+    old_block = eol.join([
+        "    for offset = 1, 3 do",
+        "        local tab = order[(current - 1 + step * offset) % 3 + 1]",
+        "        if is_tab_available(tab) then",
+    ])
+    new_block = eol.join([
+        "    for offset = 1, 3 do",
+        "        local idx = (current - 1 + step * offset) % 3 + 1",
+        "        local tab = order[idx]",
+        "        if is_tab_available(tab) then",
+        "            if step > 0 and idx <= current and type(_G.xrr_open_emote_wheel) == \"function\" then",
+        "                force_close_all()",
+        "                _G.xrr_open_emote_wheel()",
+        "                return \"tab:emotes\"",
+        "            end",
+    ])
+    if old_block in text:
+        text = text.replace(old_block, new_block, 1)
+    elif "_G.xrr_open_emote_wheel" not in text:
+        raise SystemExit("Could not locate tab_step() loop in gp_qaw_patch.script")
+
+    path.write_bytes(text.encode("cp1251"))
+    print(f"Patched {path} OK")
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_gays_scripts.py <gamedata_dir>")
@@ -153,6 +189,7 @@ def main() -> None:
     patch_inv_rework(gamedata_dir)
     patch_ui_gp_native(gamedata_dir)
     patch_workshop(gamedata_dir)
+    patch_qaw_emotes(gamedata_dir)
 
 
 if __name__ == "__main__":
