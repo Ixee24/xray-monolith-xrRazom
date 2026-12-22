@@ -149,7 +149,16 @@ jobs:
           if (-not $gnsDll) { throw "GameNetworkingSockets.dll not found in xrRazom-1.5-Slim.zip" }
           Copy-Item $gnsDll.FullName "$outBin\GameNetworkingSockets.dll" -Force
 
-          # Flattened xrRazom/gamedata
+          # Base Modded Exes / xray-monolith root gamedata (dxml_core, options_modded_exes, shaders, etc.)
+          $baseGd = "gamedata"
+          Get-ChildItem -LiteralPath $baseGd -Recurse -File | ForEach-Object {
+            $rel = $_.FullName.Substring((Resolve-Path $baseGd).Path.Length + 1).Replace('\', '/')
+            $dst = Join-Path $outGd $rel
+            New-Item -ItemType Directory -Force (Split-Path $dst -Parent) | Out-Null
+            Copy-Item $_.FullName $dst -Force
+          }
+
+          # Flattened xrRazom/gamedata (overrides base root gamedata where applicable)
           $xrrGd = "xrRazom\gamedata"
           Get-ChildItem -LiteralPath $xrrGd -Recurse -File | ForEach-Object {
             $rel = $_.FullName.Substring((Resolve-Path $xrrGd).Path.Length + 1).Replace('\', '/')
