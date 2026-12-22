@@ -125,12 +125,34 @@ def patch_ui_gp_native(gamedata_dir: Path) -> None:
     print(f"Patched {path} OK")
 
 
+def patch_workshop(gamedata_dir: Path) -> None:
+    path = gamedata_dir / "scripts" / "gp_workshop.script"
+    if not path.is_file():
+        raise SystemExit(f"Missing {path}")
+
+    raw = path.read_bytes()
+    text = raw.decode("cp1251")
+
+    # Call g:Close() immediately on B in UISleep (or fall through to engine Escape) instead of deferring
+    # into st.queue, which can be silently wiped if pad/top_ok flips before the next Update tick.
+    old_sleep_b = '        if name == "B" then return field_defer(g, function() g:Close() end) end'
+    new_sleep_b = '        if name == "B" then if type(g.Close) == "function" then g:Close() return "used" end return "" end'
+    if old_sleep_b in text:
+        text = text.replace(old_sleep_b, new_sleep_b, 1)
+    elif new_sleep_b not in text:
+        raise SystemExit("Could not locate UISleep B handler in gp_workshop.script")
+
+    path.write_bytes(text.encode("cp1251"))
+    print(f"Patched {path} OK")
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("Usage: patch_gays_scripts.py <gamedata_dir>")
     gamedata_dir = Path(sys.argv[1])
     patch_inv_rework(gamedata_dir)
     patch_ui_gp_native(gamedata_dir)
+    patch_workshop(gamedata_dir)
 
 
 if __name__ == "__main__":

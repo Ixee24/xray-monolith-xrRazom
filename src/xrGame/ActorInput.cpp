@@ -842,7 +842,10 @@ void CActor::ActorUse()
 		if (object)
 			element = (u16)RQ.element;
 
-		if (object && Level().IR_GetKeyState(DIK_LSHIFT))
+		const bool bDragModifier = Level().IR_GetKeyState(DIK_LSHIFT) ||
+			(pInput && pInput->IsGamepadActiveSource() &&
+				((pInput->GetGamepadState().buttons_mask & (1u << CInput::GP_BTN_LEFT_STICK)) != 0));
+		if (object && bDragModifier)
 		{
 			bool b_allow = !!pSettings->line_exist("ph_capture_visuals", object->cNameVisual());
 			::luabind::functor<bool> funct;

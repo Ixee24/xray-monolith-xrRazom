@@ -31,19 +31,26 @@ concurrency:
 jobs:
   build:
     runs-on: windows-2025-vs2026
+    strategy:
+      fail-fast: true
+      matrix:
+        config: [ "DX11-AVX", "DX11", "DX9" ]
     steps:
       - uses: al-cheb/configure-pagefile-action@v1.3
+        if: ${{ !inputs.configs || contains(inputs.configs, matrix.config) }}
         with:
           minimum-size: 8GB
           maximum-size: 8GB
           disk-root: "C:"
 
       - uses: actions/checkout@v4
+        if: ${{ !inputs.configs || contains(inputs.configs, matrix.config) }}
         with:
           submodules: true
           persist-credentials: false
 
       - name: Install SDL3 (x64 VC)
+        if: ${{ !inputs.configs || contains(inputs.configs, matrix.config) }}
         shell: powershell
         env:
           SDL_VER: ${{ inputs.sdl_version || '3.4.18' }}
@@ -66,6 +73,7 @@ jobs:
           Write-Host "Installed SDL3 $env:SDL_VER into $dst"
 
       - name: Install networking headers (Steamworks SDK or open-source GNS v1.5.1)
+        if: ${{ !inputs.configs || contains(inputs.configs, matrix.config) }}
         shell: powershell
         env:
           SDK_URL: ${{ secrets.STEAMWORKS_SDK_URL }}
@@ -109,10 +117,11 @@ jobs:
             "CL=/DXRR_NO_STEAM" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           }
 
-      - name: Compile ${{ inputs.configs || 'DX11-AVX,DX11,DX9' }}
+      - name: Compile ${{ matrix.config }}
+        if: ${{ !inputs.configs || contains(inputs.configs, matrix.config) }}
         shell: powershell
         env:
-          CONFIGS: ${{ inputs.configs || 'DX11-AVX,DX11,DX9' }}
+          CFG: ${{ matrix.config }}
           SHA: ${{ github.sha }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -120,11 +129,45 @@ jobs:
           . .\lib\xrr-compile.ps1
           $xrr = Initialize-XrrBuild -Root $PWD.Path
           $tag = "-gays.$($env:SHA.Substring(0, 7))"
-          $null = Invoke-XrrCompile -Xrr $xrr -Configs ($env:CONFIGS -split ',') -BuildTag $tag
+          $null = Invoke-XrrCompile -Xrr $xrr -Configs @($env:CFG) -BuildTag $tag
+          New-Item -ItemType Directory -Force "_build\exe_out", "_build\pdb_out" | Out-Null
+          Copy-Item _build\_game\bin_dbg\Anomaly*.exe "_build\exe_out\" -Force
+          foreach ($pdb in Get-ChildItem _build\_game\bin_dbg\Anomaly*.pdb) {
+            Compress-Archive -LiteralPath $pdb.FullName -DestinationPath "_build\pdb_out\$($pdb.BaseName)-pdb.zip" -Force
+          }
 
-      - name: Stage all-in-one bundle (exes, DLLs, xrRazom + G.A.Y.S. gamedata)
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.configs || contains(inputs.configs, matrix.config) }}
+        with:
+          name: exe-${{ matrix.config }}
+          path: _build\exe_out\Anomaly*.exe
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.configs || contains(inputs.configs, matrix.config) }}
+        with:
+          name: pdb-${{ matrix.config }}
+          path: _build\pdb_out\*-pdb.zip
+          retention-days: 7
+
+  package:
+    needs: build
+    runs-on: windows-2025-vs2026
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: exe-*
+          path: _build\exes
+          merge-multiple: true
+
+      - name: Stage all-in-one bundle (exes, DLLs, root + xrRazom + G.A.Y.S. gamedata)
         shell: powershell
         env:
+          SDL_VER: ${{ inputs.sdl_version || '3.4.18' }}
           GAYS_TAG: ${{ inputs.gays_release_tag || 'v0.3.2' }}
           SHA: ${{ github.sha }}
         run: |
@@ -133,12 +176,18 @@ jobs:
           $outRoot = "_build\out"
           $outBin = "$outRoot\bin"
           $outGd = "$outRoot\gamedata"
-          New-Item -ItemType Directory -Force $outBin, $outGd, "_build\pdb" | Out-Null
+          New-Item -ItemType Directory -Force $outBin, $outGd | Out-Null
 
-          # Exes + SDL3.dll + Streamline/DLSS runtime DLLs
-          Copy-Item _build\_game\bin_dbg\Anomaly*.exe $outBin\ -Force
-          Copy-Item "src\3rd party\SDL3\lib\x64\SDL3.dll" $outBin\ -Force
+          # Exes + Streamline/DLSS runtime DLLs
+          Copy-Item "_build\exes\Anomaly*.exe" $outBin\ -Force
           Copy-Item "src\lib\*.dll" $outBin\ -Force
+
+          # SDL3.dll (x64 VC)
+          $sdlUrl = "https://github.com/libsdl-org/SDL/releases/download/release-$env:SDL_VER/SDL3-devel-$env:SDL_VER-VC.zip"
+          Invoke-WebRequest -UseBasicParsing -Uri $sdlUrl -OutFile "_build\sdl3.zip"
+          Expand-Archive -LiteralPath "_build\sdl3.zip" -DestinationPath "_build\sdl3_ext" -Force
+          $sdlRoot = Get-ChildItem -LiteralPath "_build\sdl3_ext" -Directory | Select-Object -First 1
+          Copy-Item -Force "$($sdlRoot.FullName)\lib\x64\SDL3.dll" "$outBin\SDL3.dll"
 
           # GameNetworkingSockets.dll from upstream xrRazom v1.5 Slim
           $slimZip = "_build\xrr_slim.zip"
@@ -186,7 +235,7 @@ jobs:
             Copy-Item $_.FullName $dst -Force
           }
 
-          # Patch gp_inv_rework.script (cp1251) for xrRazom co-op + Tap-X double-call fix
+          # Patch gp_inv_rework.script, ui_gp_native.script, and gp_workshop.script (cp1251)
           python "xrRazom\gays_dist\patch_gays_scripts.py" "$outGd"
 
           # FOMOD, README, and license/attribution files
@@ -203,11 +252,6 @@ jobs:
             Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/oesoy1/G.A.Y.S.-Supports-All-Exes/main/LICENSE.md" -OutFile "$outRoot\LICENSE-GAYS.md"
           }
 
-          # Zip PDBs
-          foreach ($pdb in Get-ChildItem _build\_game\bin_dbg\Anomaly*.pdb) {
-            Compress-Archive -LiteralPath $pdb.FullName -DestinationPath "_build\pdb\$($pdb.BaseName)-pdb.zip" -Force
-          }
-
           # Zip all-in-one bundle with POSIX '/' separators (Android/ZArchiver rejects '\' in zip entry names)
           $shortSha = $env:SHA.Substring(0, 7)
           $outZip = "_build\GAYS-xrRazom-AllInOne-$shortSha.zip"
@@ -216,13 +260,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: gays-xrrazom-allinone
-          path: _build/GAYS-xrRazom-AllInOne-*.zip
-          if-no-files-found: error
+          path: _build\GAYS-xrRazom-AllInOne-*.zip
           retention-days: 14
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gays-xrrazom-pdb
-          path: _build/pdb/*.zip
-          if-no-files-found: error
-          retention-days: 7
