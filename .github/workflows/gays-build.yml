@@ -188,7 +188,11 @@ jobs:
           New-Item -ItemType Directory -Force "$outBin\licenses" | Out-Null
           Copy-Item -Force "3rd party\licenses\*" "$outBin\licenses\"
           $gaysLicense = Get-ChildItem -LiteralPath $gaysExt -Recurse -File -Filter "LICENSE*" | Select-Object -First 1
-          if ($gaysLicense) { Copy-Item -Force $gaysLicense.FullName "$outRoot\LICENSE-GAYS.md" }
+          if ($gaysLicense) {
+            Copy-Item -Force $gaysLicense.FullName "$outRoot\LICENSE-GAYS.md"
+          } else {
+            Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/oesoy1/G.A.Y.S.-Supports-All-Exes/main/LICENSE.md" -OutFile "$outRoot\LICENSE-GAYS.md"
+          }
 
           # Zip PDBs
           foreach ($pdb in Get-ChildItem _build\_game\bin_dbg\Anomaly*.pdb) {
